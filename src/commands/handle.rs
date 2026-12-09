@@ -249,7 +249,10 @@ where
       }
     }
   }
-  Err(format!("Codeforces API Error"))
+  let status = response.status();
+  let body = response.text().await.unwrap_or_default();
+  error!("Codeforces API {status}: {body}");
+  Err(format!("Codeforces API Error ({status}): {body}"))
 }
 
 // TO-DO! I should change this into the handle_api_response soon!

@@ -142,7 +142,7 @@ async fn handle_lockout(
 
   let parsed = provide_problems_with_ratings(&users, &ratings_array).await;
   if parsed == None {
-    let _ = edit_to_failed_status(&ctx, message).await;
+    let _ = edit_to_failed_status(&ctx, message, &"no problems matched the requested ratings".to_owned()).await;
     return;
   }
   let (problems, problems_point) = parsed.unwrap();
