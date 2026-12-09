@@ -20,6 +20,7 @@ use crate::commands::lockout::*;
 use crate::commands::rating::*;
 
 use crate::core::data::{self, User, *};
+use crate::utils::cf_api::signed_url;
 use crate::utils::message_creator::*;
 
 use crate::error_response;
@@ -27,6 +28,7 @@ use crate::error_response;
 use statrs::distribution::{Continuous, Normal};
 
 use serde::{Deserialize, Serialize};
+use tracing::error;
 
 const CHALLANGE_DURATION: Duration = Duration::from_millis(1000 * 60 * 30);
 pub const MAX_RATING: u32 = 3500;
@@ -114,15 +116,23 @@ pub async fn find_user_in_data(ctx: &Context, user_id: &String) -> Result<User, 
 
 pub async fn get_contest_standing(contest_id: u32) -> Result<ContestResults, String> {
   let client = Client::new();
-  let max_count = 100000;
-  let url = format!("https://codeforces.com/api/contest.standings?contestId={contest_id}&from=1&count={max_count}&showUnofficial=false");
-  let http_result = client.get(url).send().await;
+  // Gym standings need a signed request, and gyms are archived so every row is
+  // "unofficial" - without showUnofficial the ranklist comes back empty.
+  let url = signed_url(
+    "contest.standings",
+    &[
+      ("contestId", contest_id.to_string()),
+      ("showUnofficial", "true".to_owned()),
+    ],
+  )?;
+  let http_result = client.get(url.clone()).send().await;
   match http_result {
     Ok(res) => match handle_api_response::<APIContestStandingResponse>(res).await {
       Ok(json_object) => {
         return Ok(json_object.result);
       }
       Err(why) => {
+        error!("contest.standings {contest_id} failed: {why}");
         return Err(why);
       }
     },
@@ -456,8 +466,8 @@ async fn giveme(ctx: &Context, msg: &Message, mut args: Args) -> CommandResult {
       .unwrap();
     let start_time = SystemTime::now();
     let problems_wrap = get_icpc_problems(problem_count.unwrap(), &user.handle).await;
-    if let Err(_) = problems_wrap {
-      let _ = edit_to_failed_status(ctx, message).await;
+    if let Err(why) = problems_wrap {
+      let _ = edit_to_failed_status(ctx, message, &why).await;
       return Ok(());
     }
     let problems = problems_wrap.unwrap();

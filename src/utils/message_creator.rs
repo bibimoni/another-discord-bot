@@ -53,9 +53,9 @@ pub fn create_await_message() -> CreateMessage {
   builder
 }
 
-pub async fn edit_to_failed_status(ctx: &Context, mut message: Message) {
+pub async fn edit_to_failed_status(ctx: &Context, mut message: Message, reason: &String) {
   let embed = CreateEmbed::new()
-    .description("Failed to fetch problems")
+    .description(format!("Failed to fetch problems: {reason}"))
     .colour(Colour::RED);
   let builder = EditMessage::new().embed(embed);
   let _ = message.edit(&ctx, builder).await;
